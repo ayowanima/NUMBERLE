@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>第五人格 · 密码破译</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: 'Segoe UI', 'Courier New', monospace;
+            background: linear-gradient(135deg, #2c2418 0%, #1e1912 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* 第五人格风格装饰 */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: radial-gradient(circle at 10% 20%, rgba(139, 90, 43, 0.08) 2%, transparent 2.5%);
+            background-size: 35px 35px;
+            pointer-events: none;
+        }
+
+        .game-wrapper {
+            position: relative;
+            z-index: 10;
+            backdrop-filter: blur(0px);
+            margin: 20px;
+            border-radius: 32px;
+            background: #2a241ee0;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,150,0.2);
+            padding: 20px 25px 30px;
+            border: 1px solid #c9a87b;
+        }
+
+        /* 头部区域 */
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #b88b54;
+            padding-bottom: 12px;
+        }
+
+        h1 {
+            font-size: 1.7rem;
+            letter-spacing: 2px;
+            margin: 0;
+            color: #ecd9b4;
+            text-shadow: 2px 2px 0 #6b4c2c;
+            font-weight: 600;
+        }
+
+        .score-panel {
+            background: #1e1812aa;
+            backdrop-filter: blur(4px);
+            padding: 6px 18px;
+            border-radius: 40px;
+            border: 1px solid #c9a15e;
+            text-align: center;
+        }
+
+        .score-label {
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+            color: #dbb87c;
+        }
+
+        .score-value {
+            font-size: 1.9rem;
+            font-weight: bold;
+            color: #f3cd81;
+            line-height: 1;
+            text-shadow: 0 0 3px #b67b2e;
+        }
+
+        .timer-box {
+            background: #211b15ee;
+            padding: 5px 18px;
+            border-radius: 40px;
+            text-align: center;
+            border: 1px solid #b88b54;
+        }
+
+        .timer-label {
+            font-size: 0.7rem;
+            color: #e2bc84;
+        }
+
+        .timer-display {
+            font-size: 1.8rem;
+            font-weight: bold;
+            font-family: monospace;
+            color: #f7d896;
+            letter-spacing: 2px;
+        }
+
+        /* 棋盘网格 */
+        #board {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 20px 0;
+            background: #201b14aa;
+            padding: 20px 15px;
+            border-radius: 28px;
+            box-shadow: inset 0 0 12px #00000033, 0 8px 18px black;
+        }
+
+        .board-row {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .tile {
+            width: 70px;
+            height: 70px;
+            background: #3d3326;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            color: #f3e1be;
+            transition: 0.08s linear;
+            box-shadow: 0 4px 0 #1f1811;
+            border: 1px solid #ad8b5c;
+        }
+
+        /* 第五人格主题配色 */
+        .correct {
+            background: #2d7a4b;
+            box-shadow: 0 0 8px #5fbc8a;
+            border-color: #7fd6a4;
+            color: #fff7e8;
+        }
+        .present {
+            background: #b87c3a;
+            box-shadow: 0 0 6px #e7bc7e;
+            border-color: #efc48c;
+            color: #fff0db;
+        }
+        .absent {
+            background: #3f3529;
+            color: #8f7a60;
+            border-color: #6a553a;
+            box-shadow: none;
+        }
+
+        /* 键盘区域 */
+        .keyboard {
+            margin-top: 15px;
+        }
+        .keyboard-row {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .key-tile, .enter-key-tile, .backspace-tile {
+            background: #4f3e2c;
+            border-radius: 14px;
+            padding: 12px 0;
+            min-width: 55px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            font-family: monospace;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #2f241b;
+            transition: 0.03s linear;
+            color: #efdaae;
+            border: 1px solid #ab8553;
+        }
+        .enter-key-tile {
+            background: #7e5e3c;
+            min-width: 90px;
+        }
+        .backspace-tile {
+            background: #6a4a2e;
+        }
+        .key-tile:active, .enter-key-tile:active, .backspace-tile:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #2f241b;
+        }
+
+        /* 键盘上的颜色状态继承 */
+        .key-tile.correct, .enter-key-tile.correct, .backspace-tile.correct {
+            background: #2d7a4b;
+            border-color: #7fd6a4;
+            color: white;
+            box-shadow: 0 0 6px #5fbc8a;
+        }
+        .key-tile.present, .enter-key-tile.present, .backspace-tile.present {
+            background: #b87c3a;
+            border-color: #efc48c;
+            color: #fff0db;
+            box-shadow: 0 0 6px #e7bc7e;
+        }
+        .key-tile.absent, .enter-key-tile.absent, .backspace-tile.absent {
+            background: #3f3529;
+            color: #6a553a;
+            border-color: #5a4532;
+            box-shadow: none;
+        }
+
+        /* 底部消息 */
+        .status-area {
+            text-align: center;
+            margin-top: 12px;
+        }
+        #answer {
+            background: #1f1913aa;
+            display: inline-block;
+            padding: 6px 20px;
+            border-radius: 40px;
+            color: #e2bc84;
+            font-weight: bold;
+            backdrop-filter: blur(4px);
+            font-size: 0.85rem;
+        }
+        .new-game-btn {
+            background: #8b5a3a;
+            border: none;
+            padding: 8px 24px;
+            border-radius: 40px;
+            font-weight: bold;
+            color: #fef0db;
+            margin-top: 10px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: 0.1s;
+            font-family: monospace;
+        }
+        .new-game-btn:active {
+            transform: scale(0.96);
+        }
+        footer {
+            font-size: 0.6rem;
+            text-align: center;
+            color: #a4835a;
+            margin-top: 15px;
+        }
+
+        /* 弹窗样式 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            font-family: 'Segoe UI', monospace;
+        }
+        .result-modal {
+            background: #2f281dee;
+            border-radius: 48px;
+            padding: 30px 40px;
+            text-align: center;
+            border: 2px solid #e1b67a;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.6), inset 0 1px 0 #efcd9a;
+            min-width: 280px;
+            backdrop-filter: blur(8px);
+        }
+        .result-modal h2 {
+            color: #f5cf97;
+            font-size: 2rem;
+            margin: 0 0 10px 0;
+            letter-spacing: 2px;
+        }
+        .result-score {
+            font-size: 3.2rem;
+            font-weight: bold;
+            color: #ffd98c;
+            margin: 15px 0;
+            text-shadow: 2px 2px 0 #6e451f;
+        }
+        .result-modal p {
+            color: #dbbc8c;
+            margin: 10px 0;
+        }
+        .modal-restart-btn {
+            background: #a57248;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 60px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #fef0e0;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: 0.1s;
+        }
+        .modal-restart-btn:active {
+            transform: scale(0.96);
+        }
+        
+        /* 胜利高亮闪烁效果 */
+        .victory-flash {
+            animation: victoryPulse 0.3s ease-in-out 2;
+        }
+        
+        @keyframes victoryPulse {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.02); filter: brightness(1.3); text-shadow: 0 0 8px #7fd6a4; }
+        }
+        
+        @media (max-width: 550px) {
+            .tile { width: 55px; height: 55px; font-size: 1.8rem; }
+            .board-row { gap: 8px; }
+            .key-tile, .enter-key-tile, .backspace-tile { min-width: 42px; font-size: 1rem; padding: 8px 0; }
+            .timer-display { font-size: 1.4rem; }
+            .score-value { font-size: 1.6rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <div class="game-header">
+        <h1>🔐 密码破译</h1>
+        <div class="score-panel">
+            <div class="score-label">🎭 破译成功数</div>
+            <div class="score-value" id="scoreValue">0</div>
+        </div>
+        <div class="timer-box">
+            <div class="timer-label">⏳ 破译时限</div>
+            <div class="timer-display" id="timerDisplay">50</div>
+        </div>
+    </div>
+
+    <div id="board"></div>
+    <div class="keyboard" id="keyboard-container"></div>
+    <div class="status-area">
+        <div id="answer"></div>
+        <button class="new-game-btn" id="resetGame">🔄 重新破译</button>
+    </div>
+    <footer>⚙️ 4位不重复密码 | 绿色=正确 | 按「/」重置倒计时</footer>
+</div>
+
+<script>
+    // ===================== 第五人格 · 密码破译 =====================
+    const DIGIT_LEN = 4;
+    const MAX_GUESSES = 6;
+    let height = MAX_GUESSES;
+    let width = DIGIT_LEN;
+    
+    let row = 0;
+    let col = 0;
+    let gameOver = false;
+    let gameWin = false;
+    let waitingForNext = false;  // 等待进入下一题的标志
+    let currentScore = 0;
+    
+    // 倒计时相关
+    let timeLeft = 50;
+    let timerInterval = null;
+    
+    let secretNumber = "";
+    
+    // 生成4位不重复数字
+    function generateUniqueDigits(len = 4) {
+        const digits = ['0','1','2','3','4','5','6','7','8','9'];
+        for (let i = digits.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [digits[i], digits[j]] = [digits[j], digits[i]];
+        }
+        return digits.slice(0, len).join('');
+    }
+    
+    // 校验猜测：4位且数字不重复
+    function isValidGuess(guessStr) {
+        if (guessStr.length !== width) return false;
+        if (!/^\d{4}$/.test(guessStr)) return false;
+        const set = new Set(guessStr.split(''));
+        return set.size === width;
+    }
+    
+    function updateScoreUI() {
+        document.getElementById("scoreValue").innerText = currentScore;
+    }
+    
+    // 弹出分数界面 + 重开按钮
+    function showGameEndModal(finalMessage, finalScore) {
+        if (document.querySelector('.modal-overlay')) return;
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay';
+        overlay.innerHTML = `
+            <div class="result-modal">
+                <h2>⚡ 破译终结 ⚡</h2>
+                <p>${finalMessage}</p>
+                <div class="result-score">${finalScore}</div>
+                <p>破译成功次数</p>
+                <button class="modal-restart-btn" id="modalRestartBtn">🔓 重新开始</button>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+        const restartBtn = document.getElementById('modalRestartBtn');
+        restartBtn.addEventListener('click', () => {
+            overlay.remove();
+            fullResetGame();
+        });
+    }
+    
+    // 停止游戏并弹出分数窗口
+    function stopGameAndShowModal(reason = "timeout") {
+        if (gameOver) return;
+        gameOver = true;
+        waitingForNext = false;
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        let message = "";
+        if (reason === "timeout") {
+            message = "⏰ 破译时间耗尽 ⏰";
+        } else if (reason === "fail") {
+            message = "💀 6次机会用尽 💀";
+        } else {
+            message = "🔚 游戏终止";
+        }
+        showGameEndModal(message, currentScore);
+    }
+    
+    // 同步键盘颜色（根据当前所有已标记的格子，更新键盘上每个数字的最高优先级颜色）
+    function syncKeyboardColors() {
+        // 收集每个数字的最终状态（correct > present > absent > 无）
+        const digitStatus = {};
+        for (let i = 0; i <= 9; i++) {
+            digitStatus[i.toString()] = null;
+        }
+        
+        // 遍历所有已填写的格子，收集状态
+        for (let r = 0; r <= row; r++) {
+            for (let c = 0; c < width; c++) {
+                const tile = document.getElementById(`${r}-${c}`);
+                if (tile && tile.innerText) {
+                    const digit = tile.innerText;
+                    let status = null;
+                    if (tile.classList.contains('correct')) status = 'correct';
+                    else if (tile.classList.contains('present')) status = 'present';
+                    else if (tile.classList.contains('absent')) status = 'absent';
+                    
+                    if (status) {
+                        // 优先级：correct > present > absent
+                        if (digitStatus[digit] === null) {
+                            digitStatus[digit] = status;
+                        } else if (status === 'correct') {
+                            digitStatus[digit] = 'correct';
+                        } else if (status === 'present' && digitStatus[digit] !== 'correct') {
+                            digitStatus[digit] = 'present';
+                        }
+                    }
+                }
+            }
+        }
+        
+        // 应用颜色到键盘
+        for (let i = 0; i <= 9; i++) {
+            const keyDiv = document.getElementById(`Key${i}`);
+            if (keyDiv) {
+                // 清除现有颜色类
+                keyDiv.classList.remove('correct', 'present', 'absent');
+                // 添加新颜色类
+                const status = digitStatus[i.toString()];
+                if (status) {
+                    keyDiv.classList.add(status);
+                }
+            }
+        }
+    }
+    
+    // 更新当前行的颜色反馈（不自动进入下一题）
+    function applyFeedbackToCurrentRow(guess) {
+        let secretDigits = secretNumber.split('');
+        let guessArr = guess.split('');
+        let freq = {};
+        for (let d of secretDigits) freq[d] = (freq[d] || 0) + 1;
+        
+        // 第一遍：标记正确位置
+        for (let c = 0; c < width; c++) {
+            let tile = document.getElementById(`${row}-${c}`);
+            let g = guessArr[c];
+            if (secretDigits[c] === g) {
+                tile.classList.add('correct');
+                freq[g]--;
+            }
+        }
+        
+        // 第二遍：标记 present / absent
+        for (let c = 0; c < width; c++) {
+            let tile = document.getElementById(`${row}-${c}`);
+            let g = guessArr[c];
+            if (secretDigits[c] === g) continue;
+            if (freq[g] && freq[g] > 0) {
+                tile.classList.add('present');
+                freq[g]--;
+            } else {
+                tile.classList.add('absent');
+            }
+        }
+        
+        // 同步键盘颜色
+        syncKeyboardColors();
+    }
+    
+    // 处理猜中的胜利效果和延迟换题
+    function handleVictoryAndNext(guess) {
+        gameWin = true;
+        waitingForNext = true;
+        
+        // 先应用当前行的颜色反馈（全绿）
+        let secretDigits = secretNumber.split('');
+        let guessArr = guess.split('');
+        for (let c = 0; c < width; c++) {
+            let tile = document.getElementById(`${row}-${c}`);
+            tile.classList.add('correct');
+        }
+        syncKeyboardColors();
+        
+        // 添加闪烁效果
+        const currentRowTiles = [];
+        for (let c = 0; c < width; c++) {
+            const tile = document.getElementById(`${row}-${c}`);
+            tile.classList.add('victory-flash');
+            currentRowTiles.push(tile);
+        }
+        
+        // 显示成功消息
+        document.getElementById("answer").innerHTML = "✓ 破译成功！ +1分";
+        
+        // 延迟0.5秒后进入下一题
+        setTimeout(() => {
+            // 移除闪烁效果
+            currentRowTiles.forEach(tile => {
+                tile.classList.remove('victory-flash');
+            });
+            
+            // 加分
+            currentScore++;
+            updateScoreUI();
+            
+            // 加载下一题
+            loadNextQuestion();
+            waitingForNext = false;
+        }, 500);
+    }
+    
+    // 加载下一题（保留分数）
+    function loadNextQuestion() {
+        gameOver = false;
+        gameWin = false;
+        row = 0;
+        col = 0;
+        secretNumber = generateUniqueDigits(4);
+        console.log("[新密码]", secretNumber);
+        
+        // 清空棋盘所有格子的内容和样式
+        for (let r = 0; r < height; r++) {
+            for (let c = 0; c < width; c++) {
+                let tile = document.getElementById(`${r}-${c}`);
+                if (tile) {
+                    tile.innerText = "";
+                    tile.classList.remove("correct", "present", "absent", "victory-flash");
+                }
+            }
+        }
+        
+        // 重置键盘颜色（完全清空）
+        for (let i = 0; i <= 9; i++) {
+            let keyDiv = document.getElementById(`Key${i}`);
+            if (keyDiv) {
+                keyDiv.classList.remove("correct", "present", "absent");
+            }
+        }
+        
+        const msgDiv = document.getElementById("answer");
+        if (msgDiv && !msgDiv.innerText.includes("破译成功")) {
+            msgDiv.innerText = "";
+        } else if (msgDiv) {
+            setTimeout(() => {
+                if (msgDiv.innerText === "✓ 破译成功！ +1分") {
+                    msgDiv.innerText = "";
+                }
+            }, 800);
+        }
+    }
+    
+    // 核心校验逻辑
+    function update() {
+        if (gameOver || waitingForNext) {
+            if (waitingForNext) {
+                document.getElementById("answer").innerHTML = "⏳ 正在进入下一题...";
+            }
+            return;
+        }
+        if (gameWin) return;
+        
+        let guess = "";
+        for (let c = 0; c < width; c++) {
+            let tile = document.getElementById(`${row}-${c}`);
+            let val = tile.innerText;
+            if (!val || val === "") {
+                document.getElementById("answer").innerText = "❌ 请输入完整的4位数字";
+                return;
+            }
+            guess += val;
+        }
+        
+        if (!isValidGuess(guess)) {
+            document.getElementById("answer").innerText = "❌ 无效密码：4位且数字不可重复";
+            return;
+        }
+        document.getElementById("answer").innerText = "";
+        
+        // 完全正确 → 胜利效果 + 延迟换题
+        if (guess === secretNumber) {
+            handleVictoryAndNext(guess);
+            return;
+        }
+        
+        // 未猜中: 应用颜色反馈
+        applyFeedbackToCurrentRow(guess);
+        
+        row++;
+        col = 0;
+        
+        // 次数用尽未破译
+        if (row === height && !gameWin && !gameOver) {
+            gameOver = true;
+            if (timerInterval) clearInterval(timerInterval);
+            stopGameAndShowModal("fail");
+        }
+    }
+    
+    // 倒计时逻辑
+    function startTimer(initialSeconds = 50) {
+        if (timerInterval) clearInterval(timerInterval);
+        timeLeft = initialSeconds;
+        document.getElementById("timerDisplay").innerText = timeLeft;
+        timerInterval = setInterval(() => {
+            if (gameOver || waitingForNext) return;
+            if (timeLeft <= 1) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                timeLeft = 0;
+                document.getElementById("timerDisplay").innerText = "0";
+                if (!gameOver) {
+                    stopGameAndShowModal("timeout");
+                }
+            } else {
+                timeLeft--;
+                document.getElementById("timerDisplay").innerText = timeLeft;
+            }
+        }, 1000);
+    }
+    
+    // 重置倒计时（按「/」触发）
+    function resetTimerBySlash() {
+        if (waitingForNext) return;
+        
+        if (gameOver) {
+            // 如果游戏已结束，复活当前对局
+            if (gameOver) {
+                gameOver = false;
+                gameWin = false;
+                waitingForNext = false;
+                if (timerInterval) clearInterval(timerInterval);
+                startTimer(50);
+                document.getElementById("answer").innerHTML = "⏳ 倒计时重置，继续破译 ⏳";
+                setTimeout(() => {
+                    if (document.getElementById("answer").innerHTML === "⏳ 倒计时重置，继续破译 ⏳")
+                        document.getElementById("answer").innerHTML = "";
+                }, 1500);
+                return;
+            }
+        }
+        // 游戏中重置倒计时至50秒
+        if (timerInterval) clearInterval(timerInterval);
+        startTimer(50);
+        document.getElementById("answer").innerHTML = "⌛ 倒计时已重置 (/) ⌛";
+        setTimeout(() => {
+            if (document.getElementById("answer").innerHTML === "⌛ 倒计时已重置 (/) ⌛")
+                document.getElementById("answer").innerHTML = "";
+        }, 1200);
+    }
+    
+    // 完全重置游戏（分数归零，新题目）
+    function fullResetGame() {
+        if (timerInterval) clearInterval(timerInterval);
+        waitingForNext = false;
+        currentScore = 0;
+        updateScoreUI();
+        gameOver = false;
+        gameWin = false;
+        row = 0;
+        col = 0;
+        secretNumber = generateUniqueDigits(4);
+        console.log("重置密码:", secretNumber);
+        startTimer(50);
+        // 重置棋盘
+        for (let r = 0; r < height; r++) {
+            for (let c = 0; c < width; c++) {
+                let tile = document.getElementById(`${r}-${c}`);
+                if (tile) {
+                    tile.innerText = "";
+                    tile.classList.remove("correct", "present", "absent", "victory-flash");
+                }
+            }
+        }
+        for (let i = 0; i <= 9; i++) {
+            let keyDiv = document.getElementById(`Key${i}`);
+            if (keyDiv) keyDiv.classList.remove("correct", "present", "absent");
+        }
+        document.getElementById("answer").innerHTML = "";
+        // 移除可能残留的弹窗
+        const modal = document.querySelector('.modal-overlay');
+        if (modal) modal.remove();
+    }
+    
+    // ========== UI 构建 ==========
+    function createBoard() {
+        const boardDiv = document.getElementById("board");
+        boardDiv.innerHTML = "";
+        for (let r = 0; r < height; r++) {
+            const rowDiv = document.createElement("div");
+            rowDiv.classList.add("board-row");
+            for (let c = 0; c < width; c++) {
+                let tile = document.createElement("span");
+                tile.id = `${r}-${c}`;
+                tile.classList.add("tile");
+                tile.innerText = "";
+                rowDiv.appendChild(tile);
+            }
+            boardDiv.appendChild(rowDiv);
+        }
+    }
+    
+    function createKeyboard() {
+        const container = document.getElementById("keyboard-container");
+        container.innerHTML = "";
+        const firstRow = ["1","2","3","4","5","6","7","8","9"];
+        const row1Div = document.createElement("div");
+        row1Div.classList.add("keyboard-row");
+        firstRow.forEach(d => {
+            const btn = document.createElement("div");
+            btn.innerText = d;
+            btn.id = `Key${d}`;
+            btn.classList.add("key-tile");
+            btn.addEventListener("click", () => {
+                if (gameOver || waitingForNext) return;
+                if (col < width) {
+                    let tile = document.getElementById(`${row}-${col}`);
+                    if (tile && tile.innerText === "") {
+                        tile.innerText = d;
+                        col++;
+                    }
+                }
+            });
+            row1Div.appendChild(btn);
+        });
+        container.appendChild(row1Div);
+        
+        const row2Div = document.createElement("div");
+        row2Div.classList.add("keyboard-row");
+        const zeroBtn = document.createElement("div");
+        zeroBtn.innerText = "0";
+        zeroBtn.id = "Key0";
+        zeroBtn.classList.add("key-tile");
+        zeroBtn.addEventListener("click", () => {
+            if (gameOver || waitingForNext) return;
+            if (col < width) {
+                let tile = document.getElementById(`${row}-${col}`);
+                if (tile && tile.innerText === "") {
+                    tile.innerText = "0";
+                    col++;
+                }
+            }
+        });
+        row2Div.appendChild(zeroBtn);
+        
+        const enterBtn = document.createElement("div");
+        enterBtn.innerText = "Enter";
+        enterBtn.classList.add("enter-key-tile");
+        enterBtn.addEventListener("click", () => {
+            if (gameOver || waitingForNext) return;
+            let filled = true;
+            for (let c = 0; c < width; c++) {
+                let tile = document.getElementById(`${row}-${c}`);
+                if (!tile.innerText || tile.innerText === "") filled = false;
+            }
+            if (!filled) { document.getElementById("answer").innerText = "⚠️ 请填满4位密码"; return; }
+            update();
+        });
+        row2Div.appendChild(enterBtn);
+        
+        const backBtn = document.createElement("div");
+        backBtn.innerText = "⌫";
+        backBtn.classList.add("backspace-tile");
+        backBtn.addEventListener("click", () => {
+            if (gameOver || waitingForNext) return;
+            if (col > 0) {
+                col--;
+                let tile = document.getElementById(`${row}-${col}`);
+                if (tile) tile.innerText = "";
+            }
+        });
+        row2Div.appendChild(backBtn);
+        container.appendChild(row2Div);
+    }
+    
+    // 物理键盘监听
+    function attachGlobalKeyboard() {
+        document.addEventListener("keydown", (e) => {
+            if (gameOver || waitingForNext) return;
+            const key = e.key;
+            if (/^[0-9]$/.test(key)) {
+                e.preventDefault();
+                if (col < width) {
+                    let tile = document.getElementById(`${row}-${col}`);
+                    if (tile && tile.innerText === "") {
+                        tile.innerText = key;
+                        col++;
+                    }
+                }
+            } else if (key === "Backspace") {
+                e.preventDefault();
+                if (col > 0) {
+                    col--;
+                    let tile = document.getElementById(`${row}-${col}`);
+                    if (tile) tile.innerText = "";
+                }
+            } else if (key === "Enter") {
+                e.preventDefault();
+                let filled = true;
+                for (let c = 0; c < width; c++) {
+                    let tile = document.getElementById(`${row}-${c}`);
+                    if (!tile.innerText || tile.innerText === "") filled = false;
+                }
+                if (!filled) { document.getElementById("answer").innerText = "⚠️ 完整输入4位数字"; return; }
+                update();
+            }
+            // 监听 '/' 键重置倒计时
+            if (key === '/' || key === '?') {
+                e.preventDefault();
+                resetTimerBySlash();
+            }
+        });
+    }
+    
+    function setupReset() {
+        document.getElementById("resetGame").addEventListener("click", () => {
+            fullResetGame();
+        });
+    }
+    
+    function init() {
+        createBoard();
+        createKeyboard();
+        attachGlobalKeyboard();
+        setupReset();
+        secretNumber = generateUniqueDigits(4);
+        console.log("初始密码:", secretNumber);
+        startTimer(50);
+        currentScore = 0;
+        updateScoreUI();
+        gameOver = false;
+        gameWin = false;
+        waitingForNext = false;
+        row = 0; col = 0;
+    }
+    
+    window.onload = init;
+</script>
+</body>
+</html>
